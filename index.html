@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>내 퀀트 채점표</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#111827">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#0b1020;color:#eef2ff}
+header{padding:20px 16px 8px}h1{font-size:24px;margin:0}.sub{color:#9aa7c7;font-size:14px;margin-top:6px}
+main{padding:12px 16px 32px;max-width:760px;margin:auto}
+.card{background:#151c33;border:1px solid #26325a;border-radius:16px;padding:16px;margin:12px 0}
+label{display:block;font-size:13px;color:#aebadd;margin:12px 0 6px}
+input,select{width:100%;padding:12px;border-radius:10px;border:1px solid #33437a;background:#0d1428;color:#fff;font-size:16px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{width:100%;padding:14px;border:0;border-radius:12px;background:#4f7cff;color:#fff;font-size:16px;font-weight:700;margin-top:16px}
+.score{font-size:44px;font-weight:800}.grade{color:#9aa7c7}
+.bar{height:10px;background:#26325a;border-radius:99px;overflow:hidden}.fill{height:100%;background:#4f7cff}
+.item{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #26325a}
+.small{font-size:13px;color:#9aa7c7;line-height:1.5}
+.danger{color:#ffb4b4}
+</style>
+</head>
+<body>
+<header><h1>내 퀀트 채점표</h1><div class="sub">가치 · 추세 · 재무 체력 · 기대 반영도를 숫자로 채점합니다.</div></header>
+<main>
+<section class="card">
+<label>종목명</label><input id="name" placeholder="예: 삼성전자">
+<div class="row">
+<div><label>PER (낮을수록 좋음)</label><input id="per" type="number" step="0.1" placeholder="10"></div>
+<div><label>PBR (낮을수록 좋음)</label><input id="pbr" type="number" step="0.01" placeholder="1.0"></div>
+<div><label>최근 6개월 수익률 %</label><input id="mom" type="number" step="0.1" placeholder="15"></div>
+<div><label>부채비율 % (낮을수록 좋음)</label><input id="debt" type="number" step="1" placeholder="80"></div>
+<div><label>ROE %</label><input id="roe" type="number" step="0.1" placeholder="12"></div>
+<div><label>이익 성장률 %</label><input id="growth" type="number" step="0.1" placeholder="10"></div>
+</div>
+<label>가격에 반영된 기대</label>
+<select id="expect"><option value="20">낮음 - 시장이 아직 기대 안 함</option><option value="12">보통</option><option value="4">높음 - 좋은 소식이 이미 가격에 반영됨</option></select>
+<button onclick="calc()">채점하기</button>
+</section>
+<section class="card" id="result" style="display:none">
+<div class="score" id="total">0점</div><div class="grade" id="grade"></div>
+<div class="bar" style="margin:14px 0"><div class="fill" id="fill"></div></div>
+<div id="detail"></div>
+<p class="small">이 점수는 후보를 추리는 도구입니다. 매수 신호가 아닙니다. 재무제표 확인과 매도 기준 설정이 따로 필요합니다.</p>
+</section>
+<section class="card"><h3>저장된 후보</h3><div id="list"></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function calc(){
+ const per=parseFloat($('per').value),pbr=parseFloat($('pbr').value),mom=parseFloat($('mom').value),
+ debt=parseFloat($('debt').value),roe=parseFloat($('roe').value),growth=parseFloat($('growth').value),
+ exp=parseInt($('expect').value);
+ const value=clamp(15-(per-8)*0.7,0,15)+clamp(10-(pbr-0.7)*5,0,10);
+ const trend=clamp(12.5+mom*0.35,0,25);
+ const health=clamp(12.5-(debt-80)*0.06,0,12.5)+clamp(roe*0.7,0,12.5);
+ const expectScore=exp+clamp(growth*0.25,0,5);
+ const total=Math.round(value+trend+health+expectScore);
+ const grade=total>=80?'강한 후보 - 재무제표 검증 단계':total>=65?'후보 - 눌림과 재료 확인':total>=50?'관찰 - 아직 부족':'제외 검토';
+ $('result').style.display='block';$('total').textContent=total+'점';$('grade').textContent=grade;
+ $('fill').style.width=total+'%';
+ $('detail').innerHTML=[['가치',value,25],['추세',trend,25],['재무 체력',health,25],['기대 반영도',expectScore,25]]
+  .map(x=>`<div class="item"><span>${x[0]}</span><b>${x[1].toFixed(1)} / ${x[2]}</b></div>`).join('');
+ const name=$('name').value.trim()||'이름 없음';
+ const saved=JSON.parse(localStorage.getItem('candidates')||'[]');
+ saved.unshift({name,total,date:new Date().toLocaleDateString('ko-KR')});
+ localStorage.setItem('candidates',JSON.stringify(saved.slice(0,50)));render();
+}
+function render(){
+ const saved=JSON.parse(localStorage.getItem('candidates')||'[]');
+ $('list').innerHTML=saved.length?saved.map(x=>`<div class="item"><span>${x.name} <span class="small">${x.date}</span></span><b>${x.total}점</b></div>`).join(''):'<p class="small">아직 없습니다.</p>';
+}
+render();
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}
+</script>
+</body></html>
